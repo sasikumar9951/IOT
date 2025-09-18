@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Metadata for the browser -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Servo Code</title>
+    
+    <!-- Link to our stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Main content area -->
+    <main>
+        <!-- Arduino/C++ Code Section -->
+        <section class="code-section">
+            <h2>Project-1</h2>
+            <pre><code class="language-cpp">
+// Pin definitions
+const int led1 = 5; // D1
+const int led2 = 4; // D2
+const int led3 = 0; // D3
+
+void setup() {
+  pinMode(led1, OUTPUT);
+  pinMode(led2, OUTPUT);
+  pinMode(led3, OUTPUT);
+
+  randomSeed(analogRead(0)); // Initialize random number generator
+}
+
+void loop() {
+  // Generate a random number between 0 and 7 (3 LEDs can be ON or OFF in 8 combinations)
+  int pattern = random(0, 8);
+
+  // Set LEDs according to pattern bits
+  digitalWrite(led1, pattern & 0b001);
+  digitalWrite(led2, pattern & 0b010);
+  digitalWrite(led3, pattern & 0b100);
+
+  delay(200); // Delay between patterns
+}
+            </code></pre>
+            <h2>Project-2</h2>
+            <pre><code class="language-cpp">
+#include < Servo.h>  // Include Servo library
+
+// Define GPIO pins (D5 = GPIO14, D4 = GPIO2)
+const int irSensorPin = 5;  // IR sensor connected to GPIO5 (D1)
+const int servoPin = 4;     // Servo connected to GPIO4 (D2)
+
+Servo myServo; // Create servo object
+
+bool objectDetected = false;
+unsigned long detectionTime = 0;
+const int delayDuration = 3000; // 3 seconds delay
+
+void setup() {
+  Serial.begin(9600);              // Start serial monitor
+  pinMode(irSensorPin, INPUT);     // Set IR sensor pin as input
+  myServo.attach(servoPin);        // Attach servo to pin
+  myServo.write(0);                // Start with servo in "closed" position
+}
+
+void loop() {
+  int sensorValue = digitalRead(irSensorPin); // Read sensor
+
+  if (sensorValue == LOW && !objectDetected) {
+    // IR sensor detected object (LOW = object in range)
+    Serial.println("Object detected!");
+    objectDetected = true;
+    detectionTime = millis();      // Record detection time
+    myServo.write(180);            // Open servo
+  }
+
+  // After 3 seconds, close the servo
+  if (objectDetected && millis() - detectionTime >= delayDuration) {
+    myServo.write(0);              // Close servo
+    objectDetected = false;
+    Serial.println("Servo closed");
+  }
+}
+            </code></pre>
+            <h2>Project 3</h2>
+                        <pre><code class="language-cpp">
+#include < ESP8266WiFi.h>
+#include < ESP8266HTTPClient.h>
+#include < WiFiClientSecure.h>
+
+
+// WiFi Credentials
+const char* ssid = "";
+const char* password = "";
+
+// Google Apps Script Web App URL
+String GOOGLE_SCRIPT_ID = " ";
+
+int irSensor = D2;   // IR Sensor
+
+WiFiClientSecure client; // Secure client for HTTPS
+
+void setup() {
+  Serial.begin(115200);
+
+  // Connect to WiFi
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected to WiFi!");
+
+  // Ignore SSL certificate verification (important for Google)
+  client.setInsecure();
+
+  // Setup hardware
+  pinMode(irSensor, INPUT);
+}
+
+void loop() {
+  int sensorValue = digitalRead(irSensor);
+
+  if (sensorValue == LOW) { // Object detected
+    logToGoogleSheet("Object_Detected", "Yes");
+    delay(2000); // Small delay to avoid spamming
+  } else {
+    logToGoogleSheet("No_Object", "No");
+    delay(2000);
+  }
+}
+
+void logToGoogleSheet(String event, String status) {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    String url = GOOGLE_SCRIPT_ID + "?event=" + event + "&status=" + status;
+    Serial.println("➡ Sending request: " + url);
+
+    http.begin(client, url);
+    int httpCode = http.GET();
+
+    if (httpCode > 0) {
+      String payload = http.getString();
+      Serial.printf("📩 Google Response: %s\n", payload.c_str());
+    } else {
+      Serial.printf("❌ Error in sending data: %d\n", httpCode);
+    }
+    http.end();
+  } else {
+    Serial.println("⚠ WiFi not connected.");
+  }
+}
+            </code></pre>
+
+        <h3>App Script</h3>
+        <pre><code class="language-cpp">
+  function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var event = e.parameter.event || "No Event";
+  var status = e.parameter.status || "No Status";
+  var time = new Date();
+  sheet.appendRow([time, event, status]);
+  return ContentService.createTextOutput("Success");
+  }
+            </code></pre>
+        </section>
+    </main>
+
+</body>
+</html>
